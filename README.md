@@ -191,13 +191,7 @@ These fallback results are not model-based accuracy results. Formal model evalua
 
 ## AI Usage and Development
 
-AI tools were used during development, including Claude and ChatGPT.
-
-They assisted with initial code generation, debugging, test development and explanations of implementation choices.
-
-I installed and configured the local Ollama model, ran the assistant, investigated retrieval and answer-verification failures, modified the implementation and repeatedly ran the automated test suite.
-
-The final implementation passed all 13 available automated tests.
+I set the project up on Windows, ran the tests and scored it with Ollama 3.2 on my own handbook.
 
 ## Research
 
