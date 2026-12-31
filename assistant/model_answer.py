@@ -1,4 +1,3 @@
-
 """Answer employee questions using handbook sections and verify the response."""
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ Reply with JSON only:
 
 
 def plain(text: str) -> str:
+    """Lower case, no commas inside numbers, no table pipes or rupee signs."""
     text = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
     return " ".join(re.sub(r"[|₹*\"]", " ", text).split())
 
@@ -46,12 +46,26 @@ def parse(reply: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def table_row(quote: str, question: str, body: str) -> str | None:
+    """The table row behind a quote such as 'Column name | value', or None.
+
+    Every quoted cell must be a column name or a cell of one row, and a grade asked about must be in that row.
+    """
+    cells = [plain(c) for c in quote.split("|") if plain(c)]
+    rows = [[plain(c) for c in line.strip(" |").split("|")] for line in body.splitlines() if line.startswith("|")]
+    grades = set(re.findall(r"\bg\d\b", question.lower()))
+    for row in rows[1:]:
+        if len(cells) > 1 and all(c in row or c in rows[0] for c in cells) and grades <= set(row):
+            return " ".join(row)
+    return None
+
+
 def verified_section(
     data: dict,
     question: str,
     sections: list[Section]
 ) -> Section | None:
-
+    """The cited section, if the quote and every number in the answer are supported."""
     number = re.search(
         r"\d+\.\d+|B\.\d+",
         str(data.get("section", ""))
@@ -68,7 +82,8 @@ def verified_section(
     if not cited or len(quote) < 3 or not answer:
         return None
 
-    if quote not in plain(cited.body):
+    row = table_row(str(data.get("quote", "")), question, cited.body)
+    if quote not in plain(cited.body) and not row:
         return None
 
     allowed = numbers(question)
@@ -86,7 +101,7 @@ def ask_model(
     question: str,
     sections: list[Section]
 ) -> tuple[str, Section] | None:
-
+    """(answer, section), or None when the answer is not supported."""
     context = "\n\n".join(
         f"[Section {s.label}]\n{s.body}"
         for s in sections

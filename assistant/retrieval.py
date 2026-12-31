@@ -15,6 +15,7 @@ STOPWORDS = frozenset(
 )
 # Words employees use -> words the handbook uses.
 SYNONYMS = {
+    "referring": "referral refer", "refer": "referral",
     "wfh": "work home hybrid", "remote": "work home remotely", "cl": "casual leave", "el": "earned leave",
     "sl": "sick leave", "lwp": "leave without pay", "resign": "notice period leaving", "quit": "notice period leaving",
     "resignation": "notice period leaving", "ram": "memory laptop", "phone": "mobile", "doctor": "medical certificate",
