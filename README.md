@@ -191,6 +191,7 @@ These are results without a model. With llama3.2: 20/21 right facts and 5/5 corr
 ## AI Usage and Development
 
 I set the project up on Windows, ran the tests and scored it with Ollama 3.2 on my own handbook.
+used AI assistants only for occasional guidance during development. The implementation, testing and final decisions were reviewed and carried out by me.
 
 ## Research
 
