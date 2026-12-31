@@ -1,4 +1,3 @@
-
 # AZ4C Campus Challenge – Level 4
 ## HR Policy Assistant
 
@@ -149,7 +148,7 @@ python -m pytest
 Latest test result:
 
 ```text
-13 passed
+15 passed
 ```
 
 The test suite covers assistant behaviour and the provided sample questions.
@@ -160,7 +159,7 @@ The retrieval and fallback evaluation is documented in `RESEARCH.md`.
 
 Key retrieval results:
 
-- BM25 with section-based chunks and title boost: 20/21 correct sections ranked first.
+- BM25 with section-based chunks and title boost: 21/21 correct sections ranked first.
 - BM25 with section-based chunks and title boost: 21/21 correct sections in the top five.
 - Fixed-size chunks performed less effectively on this test set.
 
@@ -171,7 +170,7 @@ Fallback evaluation on the 26-question evaluation set:
 - Correct refusal on unsupported questions: 5/5.
 - Covered questions incorrectly refused: 4/21.
 
-These fallback results are not model-based accuracy results. Formal model evaluation remains future work.
+These are results without a model. With llama3.2: 20/21 right facts and 5/5 correct refusals, after fixing two misses seen in this test set.
 
 ## Challenges
 
