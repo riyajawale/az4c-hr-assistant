@@ -1,3 +1,4 @@
+
 """Answer employee questions using handbook sections and verify the response."""
 
 from __future__ import annotations
@@ -26,16 +27,19 @@ Reply with JSON only:
 
 
 def plain(text: str) -> str:
-    """Lower case, no commas inside numbers, no table pipes or rupee signs."""
+    """Normalize text for evidence comparison."""
     text = re.sub(r"(?<=\d),(?=\d)", "", text.lower())
     return " ".join(re.sub(r"[|₹*\"]", " ", text).split())
 
 
 def numbers(text: str) -> set[str]:
+    """Extract numeric values, excluding grade identifiers."""
+    text = re.sub(r"\bG\d\b", "", text, flags=re.IGNORECASE)
     return set(re.findall(r"\d+(?:\.\d+)?", plain(text)))
 
 
 def parse(reply: str) -> dict | None:
+    """Parse the model's JSON response."""
     found = re.search(r"\{.*\}", reply, re.DOTALL)
 
     try:
@@ -47,16 +51,29 @@ def parse(reply: str) -> dict | None:
 
 
 def table_row(quote: str, question: str, body: str) -> str | None:
-    """The table row behind a quote such as 'Column name | value', or None.
-
-    Every quoted cell must be a column name or a cell of one row, and a grade asked about must be in that row.
-    """
+    """Verify quoted table cells against the same row."""
     cells = [plain(c) for c in quote.split("|") if plain(c)]
-    rows = [[plain(c) for c in line.strip(" |").split("|")] for line in body.splitlines() if line.startswith("|")]
-    grades = set(re.findall(r"\bg\d\b", question.lower()))
+
+    rows = [
+        [plain(c) for c in line.strip(" |").split("|")]
+        for line in body.splitlines()
+        if line.startswith("|")
+    ]
+
+    grades = set(
+        re.findall(r"\bg\d\b", question.lower())
+    )
+
     for row in rows[1:]:
-        if len(cells) > 1 and all(c in row or c in rows[0] for c in cells) and grades <= set(row):
+        if grades and not grades.issubset(set(row)):
+            continue
+
+        if len(cells) > 1 and all(
+            cell in row or cell in rows[0]
+            for cell in cells
+        ):
             return " ".join(row)
+
     return None
 
 
@@ -65,46 +82,72 @@ def verified_section(
     question: str,
     sections: list[Section]
 ) -> Section | None:
-    """The cited section, if the quote and every number in the answer are supported."""
+    """Return the cited section only when evidence is supported."""
+
     number = re.search(
         r"\d+\.\d+|B\.\d+",
         str(data.get("section", ""))
     )
 
     cited = next(
-        (s for s in sections if number and s.number == number.group()),
+        (
+            section for section in sections
+            if number and section.number == number.group()
+        ),
         None
     )
 
-    quote = plain(str(data.get("quote", "")))
+    raw_quote = str(data.get("quote", ""))
+    quote = plain(raw_quote)
     answer = str(data.get("answer", "")).strip()
 
     if not cited or len(quote) < 3 or not answer:
         return None
 
-    row = table_row(str(data.get("quote", "")), question, cited.body)
-    if quote not in plain(cited.body) and not row:
+    exact_match = quote in plain(cited.body)
+    matched_row = table_row(raw_quote, question, cited.body)
+
+    if not exact_match and not matched_row:
         return None
 
-    allowed = numbers(question)
+    allowed_numbers = numbers(question)
 
     for section in sections:
-        allowed |= numbers(f"{section.label} {section.body}")
+        allowed_numbers |= numbers(
+            f"{section.label} {section.body}"
+        )
 
-    if numbers(answer) <= allowed:
-        return cited
+    if not numbers(answer).issubset(allowed_numbers):
+        return None
 
-    return None
+    # Grade-specific numerical answers must be supported by
+    # the same matching table row.
+    grades = set(
+        re.findall(r"\bg\d\b", question.lower())
+    )
+
+    if grades:
+        if not matched_row:
+            return None
+
+        row_numbers = numbers(matched_row)
+        answer_numbers = numbers(answer) - numbers(question)
+
+        if not answer_numbers.issubset(row_numbers):
+            return None
+
+    return cited
 
 
 def ask_model(
     question: str,
     sections: list[Section]
 ) -> tuple[str, Section] | None:
-    """(answer, section), or None when the answer is not supported."""
+    """Generate and verify a handbook-grounded answer."""
+
     context = "\n\n".join(
-        f"[Section {s.label}]\n{s.body}"
-        for s in sections
+        f"[Section {section.label}]\n{section.body}"
+        for section in sections
     )
 
     reply = chat([
